@@ -88,8 +88,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Give up on a server that does not answer (a firewall that drops packets) or a
+# transfer that stalls, instead of hanging for minutes. There is no limit on the
+# total time: slow links are fine. -T and -t also exist in busybox wget.
+CURL_LIMITS="--connect-timeout 15 --speed-limit 1 --speed-time 30"
+WGET_LIMITS="-T 15 -t 1"
+
 # Portable HTTP fetch — prefers curl, falls back to wget. GITHUB_TOKEN, when
 # set, is sent to api.github.com so the version lookup is not rate-limited.
+# shellcheck disable=SC2086 # intentional word split of the *_LIMITS options
 fetch() {
     _url="$1"
     _dest="${2:-}"
@@ -99,15 +106,15 @@ fetch() {
     esac
     if command -v curl >/dev/null 2>&1; then
         if [ -n "$_dest" ]; then
-            curl -fsSL ${_auth:+-H "$_auth"} -o "$_dest" "$_url"
+            curl -fsSL $CURL_LIMITS ${_auth:+-H "$_auth"} -o "$_dest" "$_url"
         else
-            curl -fsSL ${_auth:+-H "$_auth"} "$_url"
+            curl -fsSL $CURL_LIMITS ${_auth:+-H "$_auth"} "$_url"
         fi
     elif command -v wget >/dev/null 2>&1; then
         if [ -n "$_dest" ]; then
-            wget -q ${_auth:+--header="$_auth"} -O "$_dest" "$_url"
+            wget -q $WGET_LIMITS ${_auth:+--header="$_auth"} -O "$_dest" "$_url"
         else
-            wget -q ${_auth:+--header="$_auth"} -O- "$_url"
+            wget -q $WGET_LIMITS ${_auth:+--header="$_auth"} -O- "$_url"
         fi
     else
         error "curl or wget is required"
@@ -118,6 +125,7 @@ fetch() {
 # first (structured, but rate-limited to 60 unauthenticated calls an hour);
 # the releases/latest redirect is the fallback — it is not rate-limited and
 # its Location header ends in the tag.
+# shellcheck disable=SC2086 # intentional word split of the *_LIMITS options
 latest_release_tag() {
     _api_url="https://api.github.com/repos/${HQSSH_REPO}/releases/latest"
     _tag="$(fetch "$_api_url" "" 2>/dev/null | grep '"tag_name"' | head -1 | sed 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/')" || _tag=""
@@ -127,9 +135,9 @@ latest_release_tag() {
     fi
     _page="https://github.com/${HQSSH_REPO}/releases/latest"
     if command -v curl >/dev/null 2>&1; then
-        _loc="$(curl -sI "$_page" 2>/dev/null | tr -d '\r' | sed -n 's/^[Ll]ocation: //p' | tail -1)"
+        _loc="$(curl -sI $CURL_LIMITS "$_page" 2>/dev/null | tr -d '\r' | sed -n 's/^[Ll]ocation: //p' | tail -1)"
     else
-        _loc="$(wget -q --max-redirect=0 -S -O /dev/null "$_page" 2>&1 | tr -d '\r' | sed -n 's/^[[:space:]]*[Ll]ocation: //p' | tail -1)"
+        _loc="$(wget -q $WGET_LIMITS --max-redirect=0 -S -O /dev/null "$_page" 2>&1 | tr -d '\r' | sed -n 's/^[[:space:]]*[Ll]ocation: //p' | tail -1)"
     fi
     case "$_loc" in
         */releases/tag/*) printf '%s' "${_loc##*/releases/tag/}" ;;
