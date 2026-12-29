@@ -1,6 +1,16 @@
 # hqsshd
 
-A daemon for managing persistent PTY sessions for AI CLI tools (Claude Code, Codex, Aider) across remote systems.
+Keeps Claude Code, Codex and other AI coding agents running on your server, and tells your phone when they need you.
+
+hqsshd is the free, open-source server part of [HQSSH](https://hqssh.com), an SSH app for iPhone, iPad and Android. It also works without the app: the `hqssh` command attaches to sessions from a computer, and alerts can go to [ntfy](https://ntfy.sh) or any webhook.
+
+**Guides:**
+
+- [How to run Claude Code from your phone](https://hqssh.com/guides/run-claude-code-from-phone)
+- [How to use Codex CLI from your phone](https://hqssh.com/guides/codex-cli-from-phone)
+- [How to get phone notifications from Claude Code and Codex](https://hqssh.com/guides/claude-code-phone-notifications)
+- [Claude Code Remote Control vs SSH](https://hqssh.com/compare/claude-code-remote-control)
+- [Codex remote control vs SSH](https://hqssh.com/compare/codex-remote-control)
 
 ## Overview
 
@@ -12,6 +22,7 @@ hqsshd provides session persistence and multi-client access for AI coding assist
 - **Multi-Client Attach** - Multiple clients can attach to the same session simultaneously
 - **Scrollback Buffer** - New clients receive session history on attach
 - **Project Discovery** - Automatically discovers git repositories
+- **Agent Alerts** - Sends an alert when an agent rings the terminal bell or sends an OSC 9 notification, to the app and to a webhook
 - **Task Automation** - Define and run automated tasks with timeout support
 - **Secure by Design** - Listens only on localhost; access via SSH tunnel
 
@@ -232,6 +243,25 @@ enable_reflection: false
 `sessions.history_size` (lines) is a legacy key, ignored unless `max_scrollback_size` is `0`: the scrollback buffer is `sessions.max_scrollback_size` bytes (default 10 MB) — older sample configs that set only `history_size` keep the 10 MB default.
 
 The daemon reads the file at startup; restart it after editing (`hqssh service restart`).
+
+### Agent alerts
+
+Agents have to be told to signal through the terminal. Claude Code sends nothing to most terminals by default; in `~/.claude/settings.json`:
+
+```json
+{
+  "preferredNotifChannel": "terminal_bell"
+}
+```
+
+For Codex, in `~/.codex/config.toml` (`osc9` makes the alert carry Codex's own message):
+
+```toml
+[tui]
+notifications = true
+notification_condition = "always"
+notification_method = "osc9"
+```
 
 ## Troubleshooting
 
