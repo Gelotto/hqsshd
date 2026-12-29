@@ -64,7 +64,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        # Intel, because GitHub is short of Apple silicon runners and cancels
+        # the job unstarted (actions/runner-images#15291). The launchd steps
+        # are the same on both; `test` above still runs on Apple silicon.
+        os: [macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
